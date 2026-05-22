@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AlgoViz — Algorithm Visualizer</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --card: #21253a;
+    --border: #2e3350;
+    --text: #e8eaf6;
+    --muted: #8892b0;
+    --accent: #7c83ff;
+    --accent2: #56cfb2;
+    --accent3: #ff7eb3;
+    --green: #4caf8a;
+    --yellow: #ffcc44;
+    --red: #ff5e6c;
+    --bar: #4a5568;
+    --comparing: #ffcc44;
+    --swapping: #ff5e6c;
+    --sorted: #4caf8a;
+    --pivot: #7c83ff;
+    --found: #56cfb2;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1rem 2rem; display: flex; align-items: center; gap: 1rem; }
+  header h1 { font-size: 1.5rem; font-weight: 700; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  header span { color: var(--muted); font-size: 0.85rem; }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+
+  .controls-bar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.5rem; margin-bottom: 1.5rem; }
+  .algo-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .tab { padding: 0.4rem 0.9rem; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; font-size: 0.82rem; font-weight: 500; transition: all 0.2s; }
+  .tab:hover { border-color: var(--accent); color: var(--accent); }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .sliders { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center; }
+  .slider-group { display: flex; align-items: center; gap: 0.6rem; }
+  .slider-group label { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+  input[type=range] { width: 110px; accent-color: var(--accent); cursor: pointer; }
+  .slider-val { font-size: 0.82rem; color: var(--text); min-width: 28px; font-weight: 600; }
+
+  .btn-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+  button.btn { padding: 0.45rem 1.1rem; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; font-size: 0.83rem; font-weight: 500; transition: all 0.15s; }
+  button.btn:hover { border-color: var(--accent); color: var(--accent); }
+  button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.btn.primary:hover { opacity: 0.88; }
+  button.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .main-grid { display: grid; grid-template-columns: 1fr 300px; gap: 1.5rem; }
+  @media(max-width:900px){ .main-grid { grid-template-columns: 1fr; } }
+
+  .viz-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
+  .viz-title { font-size: 1rem; font-weight: 600; color: var(--text); margin-bottom: 0.3rem; }
+  .viz-desc { font-size: 0.8rem; color: var(--muted); margin-bottom: 1.2rem; }
+
+  #canvas-area { display: flex; align-items: flex-end; justify-content: center; gap: 3px; height: 260px; padding: 0.5rem; background: var(--bg); border-radius: 10px; overflow: hidden; }
+  .bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border-radius: 4px 4px 0 0; transition: height 0.12s ease, background 0.12s ease; position: relative; }
+  .bar-label { font-size: 9px; color: var(--muted); margin-top: 3px; position: absolute; bottom: -16px; }
+
+  #search-area { display: flex; align-items: center; gap: 3px; height: 80px; padding: 1rem; background: var(--bg); border-radius: 10px; flex-wrap: wrap; }
+  .node { width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 600; border: 1.5px solid var(--border); background: var(--card); color: var(--text); transition: all 0.2s; flex-shrink: 0; }
+  .node.comparing { background: var(--comparing); border-color: var(--comparing); color: #000; }
+  .node.found { background: var(--found); border-color: var(--found); color: #000; }
+  .node.eliminated { opacity: 0.25; }
+  .node.searching { background: var(--pivot); border-color: var(--pivot); color: #fff; }
+
+  #graph-area { background: var(--bg); border-radius: 10px; padding: 0.5rem; }
+
+  .info-panel { display: flex; flex-direction: column; gap: 1rem; }
+  .info-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.2rem; }
+  .info-card h3 { font-size: 0.85rem; color: var(--accent); font-weight: 600; margin-bottom: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .complexity-table { width: 100%; font-size: 0.78rem; border-collapse: collapse; }
+  .complexity-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border); color: var(--muted); }
+  .complexity-table td:first-child { color: var(--text); font-weight: 500; }
+  .complexity-table td.good { color: var(--green); }
+  .complexity-table td.avg { color: var(--yellow); }
+  .complexity-table td.bad { color: var(--red); }
+
+  .step-log { max-height: 200px; overflow-y: auto; font-size: 0.75rem; color: var(--muted); line-height: 1.8; }
+  .step-log::-webkit-scrollbar { width: 4px; }
+  .step-log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.8rem; }
+  .leg { display: flex; align-items: center; gap: 0.4rem; font-size: 0.72rem; color: var(--muted); }
+  .leg-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+  .stats-row { display: flex; gap: 1rem; flex-wrap: wrap; }
+  .stat { text-align: center; }
+  .stat-val { font-size: 1.4rem; font-weight: 700; color: var(--accent); }
+  .stat-lbl { font-size: 0.7rem; color: var(--muted); }
+
+  .search-input-row { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 0.8rem; }
+  .search-input-row input[type=number] { width: 80px; padding: 0.35rem 0.6rem; background: var(--card); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 0.82rem; }
+
+  .section-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 0.5rem; }
+
+  svg text { fill: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AlgoViz</h1>
+  <span>Interactive Algorithm Visualizer — Built by Priti Girgaonkar</span>
+</header>
+
+<div class="container">
+
+  <div class="controls-bar">
+    <div>
+      <div class="section-label">Algorithm</div>
+      <div class="algo-tabs" id="algoTabs">
+        <button class="tab active" data-algo="bubble">Bubble Sort</button>
+        <button class="tab" data-algo="selection">Selection Sort</button>
+        <button class="tab" data-algo="insertion">Insertion Sort</button>
+        <button class="tab" data-algo="merge">Merge Sort</button>
+        <button class="tab" data-algo="quick">Quick Sort</button>
+        <button class="tab" data-algo="heap">Heap Sort</button>
+        <button class="tab" data-algo="linear">Linear Search</button>
+        <button class="tab" data-algo="binary">Binary Search</button>
+        <button class="tab" data-algo="bfs">BFS</button>
+        <button class="tab" data-algo="dfs">DFS</button>
+      </div>
+    </div>
+    <div class="sliders" id="slidersRow">
+      <div class="slider-group" id="sizeSliderGroup">
+        <label>Array Size</label>
+        <input type="range" id="sizeSlider" min="8" max="60" value="20"/>
+        <span class="slider-val" id="sizeVal">20</span>
+      </div>
+      <div class="slider-group">
+        <label>Speed</label>
+        <input type="range" id="speedSlider" min="1" max="10" value="5"/>
+        <span class="slider-val" id="speedVal">5</span>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" id="btnStart">▶ Start</button>
+      <button class="btn" id="btnReset">↺ Reset</button>
+      <button class="btn" id="btnNew">New Array</button>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="viz-card">
+      <div class="viz-title" id="algoTitle">Bubble Sort</div>
+      <div class="viz-desc" id="algoDesc">Repeatedly swaps adjacent elements that are in the wrong order.</div>
+
+      <div id="canvas-area"></div>
+      <div id="search-area" style="display:none"></div>
+      <svg id="graph-area" width="100%" height="300" style="display:none"></svg>
+
+      <div class="search-input-row" id="searchInputRow" style="display:none">
+        <label style="font-size:0.8rem;color:var(--muted)">Search for:</label>
+        <input type="number" id="searchTarget" placeholder="e.g. 42"/>
+      </div>
+
+      <div class="legend" id="legend">
+        <div class="leg"><div class="leg-dot" style="background:var(--bar)"></div>Unsorted</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--comparing)"></div>Comparing</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--swapping)"></div>Swapping</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--sorted)"></div>Sorted</div>
+      </div>
+    </div>
+
+    <div class="info-panel">
+      <div class="info-card">
+        <h3>Stats</h3>
+        <div class="stats-row">
+          <div class="stat"><div class="stat-val" id="statComps">0</div><div class="stat-lbl">Comparisons</div></div>
+          <div class="stat"><div class="stat-val" id="statSwaps">0</div><div class="stat-lbl">Swaps</div></div>
+          <div class="stat"><div class="stat-val" id="statTime">0ms</div><div class="stat-lbl">Time</div></div>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <h3>Complexity</h3>
+        <table class="complexity-table" id="complexityTable">
+          <tr><td>Best Case</td><td id="cBest" class="good">O(n)</td></tr>
+          <tr><td>Average</td><td id="cAvg" class="avg">O(n²)</td></tr>
+          <tr><td>Worst Case</td><td id="cWorst" class="bad">O(n²)</td></tr>
+          <tr><td>Space</td><td id="cSpace" class="good">O(1)</td></tr>
+          <tr><td>Stable</td><td id="cStable" class="good">Yes</td></tr>
+        </table>
+      </div>
+
+      <div class="info-card">
+        <h3>Step Log</h3>
+        <div class="step-log" id="stepLog">Press Start to begin...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ALGOS = {
+  bubble:    { name:"Bubble Sort",    desc:"Repeatedly swaps adjacent elements in wrong order.", best:"O(n)", avg:"O(n²)", worst:"O(n²)", space:"O(1)", stable:"Yes" },
+  selection: { name:"Selection Sort", desc:"Finds the minimum element and places it at beginning.", best:"O(n²)", avg:"O(n²)", worst:"O(n²)", space:"O(1)", stable:"No" },
+  insertion: { name:"Insertion Sort", desc:"Builds sorted array one element at a time by insertion.", best:"O(n)", avg:"O(n²)", worst:"O(n²)", space:"O(1)", stable:"Yes" },
+  merge:     { name:"Merge Sort",     desc:"Divide-and-conquer: splits array, sorts, then merges.", best:"O(n log n)", avg:"O(n log n)", worst:"O(n log n)", space:"O(n)", stable:"Yes" },
+  quick:     { name:"Quick Sort",     desc:"Picks a pivot and partitions array around it recursively.", best:"O(n log n)", avg:"O(n log n)", worst:"O(n²)", space:"O(log n)", stable:"No" },
+  heap:      { name:"Heap Sort",      desc:"Builds max-heap then extracts elements in sorted order.", best:"O(n log n)", avg:"O(n log n)", worst:"O(n log n)", space:"O(1)", stable:"No" },
+  linear:    { name:"Linear Search",  desc:"Scans every element until target is found.", best:"O(1)", avg:"O(n)", worst:"O(n)", space:"O(1)", stable:"—", isSearch:true },
+  binary:    { name:"Binary Search",  desc:"Halves sorted search space each step to find target.", best:"O(1)", avg:"O(log n)", worst:"O(log n)", space:"O(1)", stable:"—", isSearch:true },
+  bfs:       { name:"BFS (Graph)",    desc:"Breadth-First Search: explores all neighbors level-by-level.", best:"O(V+E)", avg:"O(V+E)", worst:"O(V+E)", space:"O(V)", stable:"—", isGraph:true },
+  dfs:       { name:"DFS (Graph)",    desc:"Depth-First Search: explores as deep as possible before backtracking.", best:"O(V+E)", avg:"O(V+E)", worst:"O(V+E)", space:"O(V)", stable:"—", isGraph:true },
+};
+
+let currentAlgo = 'bubble';
+let arr = [], steps = [], stepIdx = 0;
+let running = false, animTimer = null;
+let comparisons = 0, swaps = 0, startTime = 0;
+
+const canvasArea   = document.getElementById('canvas-area');
+const searchArea   = document.getElementById('search-area');
+const graphArea    = document.getElementById('graph-area');
+const searchInputRow = document.getElementById('searchInputRow');
+const legend       = document.getElementById('legend');
+const stepLog      = document.getElementById('stepLog');
+const sizeSlider   = document.getElementById('sizeSlider');
+const speedSlider  = document.getElementById('speedSlider');
+const sizeVal      = document.getElementById('sizeVal');
+const speedVal     = document.getElementById('speedVal');
+const btnStart     = document.getElementById('btnStart');
+const btnReset     = document.getElementById('btnReset');
+const btnNew       = document.getElementById('btnNew');
+const sizeSliderGroup = document.getElementById('sizeSliderGroup');
+
+sizeSlider.oninput = () => { sizeVal.textContent = sizeSlider.value; generateArray(); };
+speedSlider.oninput = () => { speedVal.textContent = speedSlider.value; };
+
+document.getElementById('algoTabs').onclick = e => {
+  const t = e.target.closest('.tab'); if(!t) return;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  currentAlgo = t.dataset.algo;
+  setAlgoInfo();
+  generateArray();
+};
+
+function setAlgoInfo() {
+  const a = ALGOS[currentAlgo];
+  document.getElementById('algoTitle').textContent = a.name;
+  document.getElementById('algoDesc').textContent = a.desc;
+  document.getElementById('cBest').textContent   = a.best;
+  document.getElementById('cAvg').textContent    = a.avg;
+  document.getElementById('cWorst').textContent  = a.worst;
+  document.getElementById('cSpace').textContent  = a.space;
+  document.getElementById('cStable').textContent = a.stable;
+  const isSearch = a.isSearch, isGraph = a.isGraph;
+  canvasArea.style.display  = (!isSearch && !isGraph) ? 'flex' : 'none';
+  searchArea.style.display  = isSearch ? 'flex' : 'none';
+  graphArea.style.display   = isGraph  ? 'block' : 'none';
+  searchInputRow.style.display = isSearch ? 'flex' : 'none';
+  sizeSliderGroup.style.display = isGraph ? 'none' : 'flex';
+  legend.style.display = isGraph ? 'none' : 'flex';
+}
+
+function generateArray() {
+  stopAnim();
+  resetStats();
+  const a = ALGOS[currentAlgo];
+  if(a.isSearch) {
+    const n = parseInt(sizeSlider.value);
+    arr = Array.from({length:n},(_,i)=>Math.floor(Math.random()*99)+1).sort((a,b)=>a-b);
+    renderSearch(arr.map(v=>({val:v,state:'default'})));
+  } else if(a.isGraph) {
+    renderGraph(currentAlgo);
+  } else {
+    const n = parseInt(sizeSlider.value);
+    arr = Array.from({length:n},()=>Math.floor(Math.random()*220)+20);
+    renderBars(arr.map(v=>({val:v,state:'default'})));
+  }
+  stepLog.textContent = 'Press Start to begin...';
+}
+
+function resetStats() {
+  comparisons = 0; swaps = 0;
+  document.getElementById('statComps').textContent = '0';
+  document.getElementById('statSwaps').textContent = '0';
+  document.getElementById('statTime').textContent  = '0ms';
+}
+
+function renderBars(items) {
+  const maxVal = Math.max(...items.map(x=>x.val));
+  const barW = Math.max(4, Math.floor((canvasArea.clientWidth - items.length*3) / items.length));
+  canvasArea.innerHTML = '';
+  items.forEach(item => {
+    const h = Math.max(8, (item.val / maxVal) * 240);
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.style.height = h + 'px';
+    bar.style.width  = barW + 'px';
+    bar.style.background = stateColor(item.state);
+    canvasArea.appendChild(bar);
+  });
+}
+
+function renderSearch(items) {
+  searchArea.innerHTML = '';
+  items.forEach(item => {
+    const node = document.createElement('div');
+    node.className = 'node' + (item.state !== 'default' ? ' ' + item.state : '');
+    node.textContent = item.val;
+    searchArea.appendChild(node);
+  });
+}
+
+function stateColor(s) {
+  if(s==='comparing') return 'var(--comparing)';
+  if(s==='swapping')  return 'var(--swapping)';
+  if(s==='sorted')    return 'var(--sorted)';
+  if(s==='pivot')     return 'var(--pivot)';
+  if(s==='found')     return 'var(--found)';
+  return 'var(--bar)';
+}
+
+// ── SORTING ALGORITHMS (step generators) ─────────────────────────────────────
+
+function* bubbleSort(a) {
+  const n=a.length; const s=[...a];
+  for(let i=0;i<n-1;i++) for(let j=0;j<n-i-1;j++) {
+    yield {arr:[...s],comparing:[j,j+1],sorted:Array.from({length:i},(_,k)=>n-1-k),log:`Comparing s[${j}]=${s[j]} and s[${j+1}]=${s[j+1]}`};
+    comparisons++;
+    if(s[j]>s[j+1]){ [s[j],s[j+1]]=[s[j+1],s[j]]; swaps++; yield {arr:[...s],swapping:[j,j+1],sorted:Array.from({length:i},(_,k)=>n-1-k),log:`Swapped → ${s[j]} ↔ ${s[j+1]}`}; }
+  }
+  yield {arr:[...s],sorted:[...Array(n).keys()],log:'✅ Array sorted!'};
+}
+
+function* selectionSort(a) {
+  const s=[...a],n=a.length,sorted=[];
+  for(let i=0;i<n-1;i++){
+    let minIdx=i;
+    for(let j=i+1;j<n;j++){
+      comparisons++;
+      yield {arr:[...s],comparing:[minIdx,j],sorted:[...sorted],log:`Comparing s[${j}]=${s[j]} with min s[${minIdx}]=${s[minIdx]}`};
+      if(s[j]<s[minIdx]) minIdx=j;
+    }
+    if(minIdx!==i){ [s[i],s[minIdx]]=[s[minIdx],s[i]]; swaps++; yield {arr:[...s],swapping:[i,minIdx],sorted:[...sorted],log:`Placed min ${s[i]} at position ${i}`}; }
+    sorted.push(i);
+  }
+  yield {arr:[...s],sorted:[...Array(n).keys()],log:'✅ Array sorted!'};
+}
+
+function* insertionSort(a) {
+  const s=[...a],n=a.length,sorted=[0];
+  for(let i=1;i<n;i++){
+    let key=s[i],j=i-1;
+    yield {arr:[...s],comparing:[i,j],sorted:[...sorted],log:`Inserting ${key} into sorted portion`};
+    while(j>=0&&s[j]>key){ comparisons++; s[j+1]=s[j]; swaps++; yield {arr:[...s],swapping:[j+1,j],sorted:[...sorted],log:`Shifted ${s[j]} right`}; j--; }
+    s[j+1]=key; sorted.push(i);
+    yield {arr:[...s],sorted:[...sorted],log:`Placed ${key} at index ${j+1}`};
+  }
+  yield {arr:[...s],sorted:[...Array(n).keys()],log:'✅ Array sorted!'};
+}
+
+function* mergeSort(a) {
+  const s=[...a];
+  yield* mergeSortHelper(s,0,s.length-1,[]);
+  yield {arr:[...s],sorted:[...Array(s.length).keys()],log:'✅ Array sorted!'};
+}
+function* mergeSortHelper(s,l,r,sorted) {
+  if(l>=r) return;
+  const m=Math.floor((l+r)/2);
+  yield* mergeSortHelper(s,l,m,sorted);
+  yield* mergeSortHelper(s,m+1,r,sorted);
+  yield* merge(s,l,m,r,sorted);
+}
+function* merge(s,l,m,r,sorted) {
+  const left=s.slice(l,m+1),right=s.slice(m+1,r+1);
+  let i=0,j=0,k=l;
+  while(i<left.length&&j<right.length){
+    comparisons++;
+    yield {arr:[...s],comparing:[l+i,m+1+j],sorted:[...sorted],log:`Merging: ${left[i]} vs ${right[j]}`};
+    if(left[i]<=right[j]) s[k++]=left[i++];
+    else s[k++]=right[j++];
+    swaps++;
+  }
+  while(i<left.length) s[k++]=left[i++];
+  while(j<right.length) s[k++]=right[j++];
+}
+
+function* quickSort(a) {
+  const s=[...a];
+  yield* quickHelper(s,0,s.length-1,[]);
+  yield {arr:[...s],sorted:[...Array(s.length).keys()],log:'✅ Array sorted!'};
+}
+function* quickHelper(s,low,high,sorted) {
+  if(low>=high) return;
+  let pivot=s[high],i=low-1;
+  yield {arr:[...s],pivot:[high],comparing:[],sorted:[...sorted],log:`Pivot: ${pivot} at index ${high}`};
+  for(let j=low;j<high;j++){
+    comparisons++;
+    yield {arr:[...s],pivot:[high],comparing:[j],sorted:[...sorted],log:`Comparing s[${j}]=${s[j]} with pivot ${pivot}`};
+    if(s[j]<=pivot){ i++; [s[i],s[j]]=[s[j],s[i]]; swaps++; yield {arr:[...s],pivot:[high],swapping:[i,j],sorted:[...sorted],log:`Swapped ${s[j]} and ${s[i]}`}; }
+  }
+  [s[i+1],s[high]]=[s[high],s[i+1]]; swaps++;
+  const pi=i+1; sorted.push(pi);
+  yield {arr:[...s],pivot:[pi],sorted:[...sorted],log:`Pivot ${pivot} placed at index ${pi}`};
+  yield* quickHelper(s,low,pi-1,sorted);
+  yield* quickHelper(s,pi+1,high,sorted);
+}
+
+function* heapSort(a) {
+  const s=[...a],n=a.length;
+  for(let i=Math.floor(n/2)-1;i>=0;i--) yield* heapify(s,n,i,[]);
+  for(let i=n-1;i>0;i--){
+    [s[0],s[i]]=[s[i],s[0]]; swaps++;
+    yield {arr:[...s],swapping:[0,i],sorted:Array.from({length:n-i},(_,k)=>i+k),log:`Moved max ${s[i]} to position ${i}`};
+    yield* heapify(s,i,0,Array.from({length:n-i},(_,k)=>i+k));
+  }
+  yield {arr:[...s],sorted:[...Array(n).keys()],log:'✅ Array sorted!'};
+}
+function* heapify(s,n,i,sorted) {
+  let largest=i,l=2*i+1,r=2*i+2;
+  comparisons+=2;
+  if(l<n&&s[l]>s[largest]) largest=l;
+  if(r<n&&s[r]>s[largest]) largest=r;
+  yield {arr:[...s],comparing:[i,largest],sorted:[...sorted],log:`Heapify at ${i}: largest=${largest}`};
+  if(largest!==i){ [s[i],s[largest]]=[s[largest],s[i]]; swaps++; yield {arr:[...s],swapping:[i,largest],sorted:[...sorted],log:`Swap ${s[largest]} and ${s[i]}`}; yield* heapify(s,n,largest,sorted); }
+}
+
+// ── SEARCH ───────────────────────────────────────────────────────────────────
+
+function* linearSearch(a, target) {
+  const states = a.map(v=>({val:v,state:'default'}));
+  for(let i=0;i<a.length;i++){
+    comparisons++;
+    states[i].state='comparing';
+    yield {states:[...states.map(x=>({...x}))],log:`Checking index ${i}: ${a[i]} == ${target}?`};
+    if(a[i]===target){ states[i].state='found'; yield {states:[...states.map(x=>({...x}))],log:`✅ Found ${target} at index ${i}!`}; return; }
+    else states[i].state='eliminated';
+  }
+  yield {states:[...states.map(x=>({...x}))],log:`❌ ${target} not found in array.`};
+}
+
+function* binarySearch(a, target) {
+  const states = a.map(v=>({val:v,state:'default'}));
+  let lo=0,hi=a.length-1;
+  while(lo<=hi){
+    const mid=Math.floor((lo+hi)/2); comparisons++;
+    states[mid].state='searching';
+    yield {states:[...states.map(x=>({...x}))],log:`lo=${lo} mid=${mid} hi=${hi} → checking ${a[mid]}`};
+    if(a[mid]===target){ states[mid].state='found'; yield {states:[...states.map(x=>({...x}))],log:`✅ Found ${target} at index ${mid}!`}; return; }
+    else if(a[mid]<target){ for(let i=lo;i<=mid;i++) if(states[i].state!=='found') states[i].state='eliminated'; lo=mid+1; }
+    else { for(let i=mid;i<=hi;i++) if(states[i].state!=='found') states[i].state='eliminated'; hi=mid-1; }
+    states[mid].state = states[mid].state==='found'?'found':'eliminated';
+  }
+  yield {states:[...states.map(x=>({...x}))],log:`❌ ${target} not found.`};
+}
+
+// ── GRAPH (BFS / DFS) ────────────────────────────────────────────────────────
+
+const GRAPH_NODES = [
+  {id:0,x:300,y:40},{id:1,x:160,y:120},{id:2,x:440,y:120},
+  {id:3,x:80,y:220},{id:4,x:240,y:220},{id:5,x:360,y:220},{id:6,x:520,y:220},
+  {id:7,x:120,y:320},{id:8,x:300,y:320},{id:9,x:460,y:320}
+];
+const GRAPH_EDGES = [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6],[3,7],[4,8],[5,8],[6,9]];
+
+function renderGraph(algo, visited=[], current=null, queue=[]) {
+  const svg = graphArea; svg.innerHTML='';
+  const W = svg.clientWidth || 640;
+  const scale = W / 600;
+  GRAPH_EDGES.forEach(([a,b])=>{
+    const na=GRAPH_NODES[a],nb=GRAPH_NODES[b];
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',na.x*scale); line.setAttribute('y1',na.y+10);
+    line.setAttribute('x2',nb.x*scale); line.setAttribute('y2',nb.y+10);
+    line.setAttribute('stroke','#2e3350'); line.setAttribute('stroke-width','2');
+    svg.appendChild(line);
+  });
+  GRAPH_NODES.forEach(n=>{
+    const cx=n.x*scale,cy=n.y+10;
+    const inQueue=queue.includes(n.id);
+    const isVisited=visited.includes(n.id);
+    const isCurrent=n.id===current;
+    const fill = isCurrent?'#7c83ff':inQueue?'#ffcc44':isVisited?'#4caf8a':'#21253a';
+    const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx',cx); circle.setAttribute('cy',cy);
+    circle.setAttribute('r','22'); circle.setAttribute('fill',fill);
+    circle.setAttribute('stroke','#2e3350'); circle.setAttribute('stroke-width','2');
+    svg.appendChild(circle);
+    const text=document.createElementNS('http://www.w3.org/2000/svg','text');
+    text.setAttribute('x',cx); text.setAttribute('y',cy+5);
+    text.setAttribute('text-anchor','middle'); text.setAttribute('font-size','13');
+    text.setAttribute('fill',isCurrent||inQueue?'#000':'#e8eaf6'); text.setAttribute('font-weight','600');
+    text.textContent = n.id;
+    svg.appendChild(text);
+  });
+  const legG=document.createElementNS('http://www.w3.org/2000/svg','g');
+  [[`#7c83ff`,'Current'],[`#ffcc44`,algo==='bfs'?'In Queue':'In Stack'],[`#4caf8a`,'Visited'],[`#21253a`,'Unvisited']].forEach(([c,l],i)=>{
+    const r=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    r.setAttribute('x',10); r.setAttribute('y',260+i*22);
+    r.setAttribute('width',14); r.setAttribute('height',14); r.setAttribute('rx',3); r.setAttribute('fill',c);
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',30); t.setAttribute('y',273+i*22);
+    t.setAttribute('font-size','11'); t.setAttribute('fill','#8892b0'); t.textContent=l;
+    svg.appendChild(r); svg.appendChild(t);
+  });
+}
+
+function* bfsTraversal() {
+  const adj={}; GRAPH_NODES.forEach(n=>adj[n.id]=[]);
+  GRAPH_EDGES.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a);});
+  const visited=[],queue=[0];
+  yield {visited:[],queue:[0],current:null,log:'BFS Start: enqueue node 0'};
+  while(queue.length){
+    const node=queue.shift();
+    if(visited.includes(node)) continue;
+    visited.push(node);
+    yield {visited:[...visited],queue:[...queue],current:node,log:`Visiting node ${node}`};
+    for(const nb of adj[node]){
+      if(!visited.includes(nb)&&!queue.includes(nb)){
+        queue.push(nb);
+        yield {visited:[...visited],queue:[...queue],current:node,log:`Enqueue neighbor ${nb}`};
+      }
+    }
+  }
+  yield {visited:[...visited],queue:[],current:null,log:`✅ BFS complete! Order: ${visited.join(' → ')}`};
+}
+
+function* dfsTraversal() {
+  const adj={}; GRAPH_NODES.forEach(n=>adj[n.id]=[]);
+  GRAPH_EDGES.forEach(([a,b])=>{adj[a].push(b);adj[b].push(a);});
+  const visited=[],stack=[0];
+  yield {visited:[],queue:[0],current:null,log:'DFS Start: push node 0'};
+  while(stack.length){
+    const node=stack.pop();
+    if(visited.includes(node)) continue;
+    visited.push(node);
+    yield {visited:[...visited],queue:[...stack],current:node,log:`Visiting node ${node}`};
+    for(const nb of [...adj[node]].reverse()){
+      if(!visited.includes(nb)){ stack.push(nb); yield {visited:[...visited],queue:[...stack],current:node,log:`Push neighbor ${nb} to stack`}; }
+    }
+  }
+  yield {visited:[...visited],queue:[],current:null,log:`✅ DFS complete! Order: ${visited.join(' → ')}`};
+}
+
+// ── ANIMATION ENGINE ──────────────────────────────────────────────────────────
+
+function getDelay() { return Math.max(20, 550 - parseInt(speedSlider.value)*50); }
+
+function startAnimation() {
+  const a = ALGOS[currentAlgo];
+  const gen = buildGenerator();
+  if(!gen) return;
+  running = true; startTime = Date.now();
+  btnStart.disabled = true; btnReset.disabled = false;
+
+  function tick() {
+    const {value, done} = gen.next();
+    if(done || !running) { running=false; btnStart.disabled=false; return; }
+    applyStep(value, a);
+    animTimer = setTimeout(tick, getDelay());
+  }
+  tick();
+}
+
+function buildGenerator() {
+  const a = ALGOS[currentAlgo];
+  if(a.isSearch) {
+    const target = parseInt(document.getElementById('searchTarget').value);
+    if(isNaN(target)) { stepLog.textContent='⚠ Please enter a search target number.'; return null; }
+    return currentAlgo==='linear' ? linearSearch(arr, target) : binarySearch(arr, target);
+  }
+  if(a.isGraph) return currentAlgo==='bfs' ? bfsTraversal() : dfsTraversal();
+  return {bubble:bubbleSort,selection:selectionSort,insertion:insertionSort,merge:mergeSort,quick:quickSort,heap:heapSort}[currentAlgo](arr);
+}
+
+function applyStep(step, a) {
+  const elapsed = Date.now() - startTime;
+  document.getElementById('statComps').textContent = comparisons;
+  document.getElementById('statSwaps').textContent = swaps;
+  document.getElementById('statTime').textContent  = elapsed + 'ms';
+  stepLog.textContent = step.log || '';
+
+  if(a.isSearch) {
+    renderSearch(step.states);
+  } else if(a.isGraph) {
+    renderGraph(currentAlgo, step.visited||[], step.current, step.queue||[]);
+  } else {
+    const sorted = step.sorted || [];
+    const comparing = step.comparing || [];
+    const swapping  = step.swapping  || [];
+    const pivot     = step.pivot     || [];
+    const states = step.arr.map((v,i)=>{
+      let state = sorted.includes(i)?'sorted':pivot.includes(i)?'pivot':swapping.includes(i)?'swapping':comparing.includes(i)?'comparing':'default';
+      return {val:v, state};
+    });
+    renderBars(states);
+  }
+}
+
+function stopAnim() {
+  running = false;
+  clearTimeout(animTimer);
+  btnStart.disabled = false;
+}
+
+btnStart.onclick = () => { resetStats(); startAnimation(); };
+btnReset.onclick = () => { stopAnim(); generateArray(); };
+btnNew.onclick   = () => { stopAnim(); generateArray(); };
+
+setAlgoInfo();
+generateArray();
+</script>
+</body>
+</html>
